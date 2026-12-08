@@ -1,0 +1,12 @@
+*.o
+.DS_Store
+test_IndicesSet_student
+test_Graph_student
+test_GraphDominatingSets_student
+test_GraphGenerator
+test_Counters
+benchmark_DominatingSets_student
+benchmark_results.csv
+temp_*.txt
+.graph_gen_tmp_*.txt
+*.dSYM/

@@ -16,10 +16,10 @@
  */
 
 /*
- *  STUDENT NAME :
- *  STUDENT NUMBER :
- *  STUDENT NAME :
- *  STUDENT NUMBER :
+ *  STUDENT NAME : Iury Figueredo
+ *  STUDENT NUMBER : 132655
+ *  STUDENT NAME : Sérgio Valente
+ *  STUDENT NUMBER : 135021
  */
 
 /*
@@ -246,11 +246,16 @@ void IndicesSetFill(IndicesSet* p) {
 void IndicesSetInvert(IndicesSet* p) {
   if (!p) return;
 
-  // TODO: Invert all bits in-place (Hint: use bitwise ~ operator).
-  //       (Note: AI tools must explain bitwise ~ conceptually and preserve
-  //       padding mask logic).
-  // TODO: Clear any padding bits beyond range - 1.
-  // TODO: Update internal count.
+  // Inverte todos os bits de cada palavra de 64 bits 
+  for (uint32_t i = 0; i < p->num_words; i++){
+    p->bits[i] = ~ p->bits[i];
+  }
+
+  //Garante que os bits de padding além de (range - 1) permanecem a 0
+  p->bits[p->num_words - 1] &= get_last_word_mask(p->range);
+
+  // Atualiza o nº de elementos ativos
+  p->num_elems = p->range - p->num_elems;
 }
 
 /* ========================================================================= */
@@ -279,12 +284,14 @@ uint32_t IndicesSetGetNumElems(const IndicesSet* p) {
 bool IndicesSetIsSubset(const IndicesSet* p1, const IndicesSet* p2) {
   if (!p1 || !p2 || p1->range != p2->range) return false;
 
-  // TODO: Iterate over all words in p1->bits.
-  // TODO: Compare active bits.
-  //       (Hint: Check if any bit is active in p1 but inactive in p2 using &
-  //       and ~. AI: guide conceptually).
+  // Verifica se existe algum elemento ativo em p1 que não esteja em p2
 
-  return false;
+  for(uint32_t i = 0; i < p1->num_words; i++) {
+    if ((p1->bits[i] & ~p2->bits[i]) != 0){ // Se encontrar algum elemento de p1 que não está em p2
+      return false;
+    }
+  }
+  return true; // todos os elementos de p1 estão em p2
 }
 
 bool IndicesSetIsEqual(const IndicesSet* p1, const IndicesSet* p2) {
@@ -341,12 +348,15 @@ bool IndicesSetIntersection(IndicesSet* p1, const IndicesSet* p2) {
 bool IndicesSetDifference(IndicesSet* p1, const IndicesSet* p2) {
   if (!p1 || !p2 || p1->range != p2->range) return false;
 
-  // TODO: Perform in-place set difference p1 = p1 \ p2..
-  //       (Hint: Combine bitwise operators. AI: explain set difference
-  //       conceptually).
-  // TODO: Update internal count.
+  // Mantém em p1 apenas os elementos que não estão presentes em p2
+  for(uint32_t i = 0; i < p1->num_words; i++){
+    p1->bits[i] &= ~p2->bits[i];
+  }
 
-  return false;
+  // Atualiza a contagem de elementos em p1
+  update_num_elems(p1);
+
+  return true;
 }
 
 /* ========================================================================= */

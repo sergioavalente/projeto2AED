@@ -13,10 +13,10 @@
  */
 
 /*
- *  STUDENT NAME :
- *  STUDENT NUMBER :
- *  STUDENT NAME :
- *  STUDENT NUMBER :
+ *  STUDENT NAME : Iury Figueredo
+ *  STUDENT NUMBER : 132655
+ *  STUDENT NAME : Sérgio Valente
+ *  STUDENT NUMBER : 135021 
  */
 
 /*
@@ -62,13 +62,55 @@ bool GraphIsDominatingSetMode(const Graph* g, const IndicesSet* vertSet,
                               DominanceType dom_type) {
   if (!g || !vertSet) return false;
 
-  // TODO: Verify range matching between g and vertSet.
+  // Obtém o número total de vértices do grafo e valida se o intervalo do conjunto vertSet corresponde exatamente a esse número
+  
+  uint16_t num_vertices = GraphGetNumVertices(g);
+  if (IndicesSetGetRange(vertSet) != num_vertices) return false;
 
-  // TODO: Iterate over all vertices v
+  // Se o grafo não tiver vértices, qualquer conjunto vazio é trivialmente dominante 
+  if (num_vertices == 0) return true;
 
-  // TODO: ...
+  // Aloca um buffer temporário (uma única vez) para guardar os vizinhos de cada vértice 
+  uint16_t* buffer = malloc(num_vertices * sizeof(uint16_t));
+  if (!buffer) return false;
 
-  return false;
+  // Percorre todos os vértices do grafo
+  for (uint16_t v = 0; v < num_vertices; v++) {
+    // Ignora vértices que estejam logicamente desativados
+    if (!GraphIsVertexActive(g, v)) continue;
+
+    // Se o vértice v já pertence ao conjunto candidato, está automaticamente dominado
+    if (IndicesSetContains(vertSet, v)) continue;
+
+    // Obtém os vizinhos ativos que podem dominar v consoante o modo
+    uint32_t num_neighbors;
+    // DOMINANCE_OUT - vai buscar as arestas que chegam a v; 
+    // DOMINANCE_IN - arestas que saem de v 
+    if (dom_type == DOMINANCE_OUT){
+      num_neighbors = GraphGetActiveInNeighbors(g, v, buffer);
+    } else {
+      num_neighbors = GraphGetActiveOutNeighbors(g,v,buffer);
+    }
+
+    // Verifica se pelo menos um desses vizinhos pertence ao conjunto candidato vertSet
+    bool dominated = false;
+    for (uint32_t i = 0; i < num_neighbors; i++){
+      if (IndicesSetContains(vertSet, buffer[i])){
+        dominated = true;
+        break; // Já encontrou um, não precisa de verificar mais vizinhos
+      }
+    }
+
+    // Se v não estiver no conjunto e nenhum vizinho válido o dominar, o conjunto não serve
+    if (!dominated){
+      free(buffer);
+      return false;
+    }
+  }
+
+  // Todos os vertices ativos estão dominados: liberta o buffer e return true
+  free(buffer);
+  return true;
 }
 
 bool GraphIsDominatingSet(const Graph* g, const IndicesSet* vertSet) {
@@ -89,13 +131,34 @@ IndicesSet* GraphComputeMinDominatingSetMode(const Graph* g,
                                              DominanceType dom_type) {
   if (!g) return NULL;
 
-  // TODO: Create an empty candidate set.
+  uint16_t num_vertices = GraphGetNumVertices(g);
+  
+  // Cria o conjunto candidato inical (vazio) para gerar os subconjuntos
+  IndicesSet* candidate = IndicesSetCreateEmpty(num_vertices);
+  if(!candidate) return NULL;
 
-  // TODO: Iterate over all candidates
+  IndicesSet* best_set = NULL;
+  uint32_t min_size = num_vertices + 1; // Valor inicial acima do máx. possível 
 
-  // TODO: ...
+  // Percorre todos os subconjuntos possíveis na forma iterativa (do-while para incluir também o conjunto vazio na primeira verificação, caso se aplique)
+  do {
+    uint32_t curr_size = IndicesSetGetNumElems(candidate);
+    // Só testa se o conjunto é dominante se for mais pequeno que o melhor atual 
+    if (curr_size < min_size && GraphIsDominatingSetMode(g, candidate, dom_type)) {
+      min_size = curr_size;
 
-  return NULL;
+      // Liberta o melhor conjunto anterior antes de guardar a nova cópia
+      if (best_set){
+        IndicesSetDestroy(&best_set);
+      }
+      best_set = IndicesSetCreateCopy(candidate);
+    }
+  } while (IndicesSetNextSubset(candidate));
+  
+  // Liberta o conjunto auxiliar usado na pesquisa
+  IndicesSetDestroy(&candidate);
+
+  return best_set;
 }
 
 IndicesSet* GraphComputeMinDominatingSet(const Graph* g) {
@@ -116,13 +179,35 @@ IndicesSet* GraphComputeMinWeightDominatingSetMode(const Graph* g,
                                                    DominanceType dom_type) {
   if (!g) return NULL;
 
-  // TODO: Create an empty candidate set.
+  uint16_t num_vertices = GraphGetNumVertices(g);
 
-  // TODO: Iterate over all candidates
+  // Cria o conjunto candidato inicial (vazio) para gerar os subconjuntos
+  IndicesSet* candidate = IndicesSetCreateEmpty(num_vertices);
+  if(!candidate) return NULL;
 
-  // TODO: ...
+  IndicesSet* best_set = NULL;
+  double min_weight = DBL_MAX; // Valor inicial máximo possível para double
 
-  return NULL;
+  //Percorre todos os subconjuntos de forma iterativa
+  do {
+    double curr_weight = GraphComputeSetVertexWeight(g, candidate);
+
+    //Só testa se o conj. é dominante se o peso for menor que o melhor atual
+    if(curr_weight<min_weight && GraphIsDominatingSetMode(g, candidate, dom_type)) {
+      min_weight = curr_weight;
+
+      //Liberta o melhor conjunto anterior antes de guardar a nova cópia
+      if(best_set){
+        IndicesSetDestroy(&best_set);
+      }
+      best_set = IndicesSetCreateCopy(candidate);
+    }
+  } while (IndicesSetNextSubset(candidate));
+
+  //Liberta o conj. auxiliar usado na pesquisa
+  IndicesSetDestroy(&candidate);
+
+  return best_set;
 }
 
 IndicesSet* GraphComputeMinWeightDominatingSet(const Graph* g) {

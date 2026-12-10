@@ -9,3 +9,11 @@ benchmark_DominatingSets_student
 temp_*.txt
 .graph_gen_tmp_*.txt
 *.dSYM/
+
+# Ficheiros temporários LaTeX
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.synctex.gz

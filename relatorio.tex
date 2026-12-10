@@ -1,0 +1,158 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, margin=2.2cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+\usepackage{enumitem}
+\setlist[itemize]{label=-}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{float}
+\sloppy
+
+
+\title{\textbf{Relatório do 2.\textsuperscript{o} Projeto -- Grafos e a Determinação de Conjuntos de Vértices Dominantes}\\[0.3cm]
+\large Algoritmos e Estruturas de Dados -- 2026/2027 -- 1.\textsuperscript{o} Semestre}
+\author{Iury Figueredo (132655) \\ Sérgio Valente (135021)}
+\date{DETI -- Universidade de Aveiro}
+
+\begin{document}
+
+\maketitle
+
+\section{Introdução}
+O Problema de Conjunto Dominante Ótimo consiste em determinar, para um grafo $G = (V, E)$, um subconjunto de vértices $D \subseteq V$ tal que todo o vértice $v \in V \setminus D$ seja adjacente a pelo menos um vértice em $D$. Em grafos orientados (dígrafos), distingue-se a \textit{Out-Dominance} ($u \to v$ com $u \in D^+$) da \textit{In-Dominance} ($v \to w$ com $w \in D^-$).
+
+Este relatório apresenta a análise formal da complexidade temporal e espacial, bem como a avaliação experimental das duas variantes implementadas por procura exaustiva iterativa:
+\begin{itemize}
+    \item \texttt{GraphComputeMinDominatingSetMode} (MDS -- Cardinalidade Mínima $|D|$): determina o conjunto dominante com a menor quantidade possível de vértices;
+    \item \texttt{GraphComputeMinWeightDominatingSetMode} (MWDS -- Peso Mínimo $\sum_{v \in D} w(v)$): determina o conjunto dominante cuja soma dos pesos dos seus vértices é a menor possível, mesmo que exija um maior número de vértices.
+\end{itemize}
+
+\section{Análise Formal da Complexidade}
+
+\subsection{Complexidade Temporal}
+Ambos os algoritmos recorrem a um ciclo \texttt{do-while} controlado pela função \texttt{IndicesSetNextSubset}, gerando todos os $2^V$ subconjuntos possíveis de vértices. Para cada subconjunto candidato, a verificação de dominância (\texttt{GraphIsDominatingSetMode}) percorre todos os $V$ vértices ativos e, caso o vértice não pertença ao conjunto candidato, consulta os seus vizinhos ativos (através das estruturas CSC no modo \texttt{OUT} ou CSR no modo \texttt{IN}), o que tem um custo de $O(V + E)$ no pior caso.
+
+Assim, a complexidade temporal assimptótica de pior caso para ambas as funções é:
+\[
+T(V, E) = O\left(2^V \cdot (V + E)\right)
+\]
+
+Contudo, a implementação inclui uma otimização por \textbf{poda em curto-circuito}:
+\begin{itemize}
+    \item \textbf{MDS:} A expressão \texttt{curr\_size < min\_size \&\& GraphIsDominatingSetMode(...)} evita a verificação de dominância sempre que a cardinalidade do candidato não melhora o ótimo atual. Como \texttt{IndicesSetGetNumElems} é $O(1)$, o custo por subconjunto podado é constante.
+    \item \textbf{MWDS:} A expressão \texttt{curr\_weight < min\_weight \&\& GraphIsDominatingSetMode(...)} exige o cálculo prévio de \texttt{GraphComputeSetVertexWeight} em cada iteração, que tem custo $O(V)$. Além disso, como os pesos variam continuamente, a poda por peso corta tipicamente menos ramos do que a poda por cardinalidade.
+\end{itemize}
+
+\subsection{Complexidade Espacial}
+Para além do espaço ocupado pela representação estática CSR/CSC do grafo, que é $O(V + E)$, os algoritmos utilizam apenas memória auxiliar proporcional ao número de vértices:
+\begin{itemize}
+    \item Os conjuntos \texttt{candidate} e \texttt{best\_set} (\texttt{IndicesSet}), que ocupam $O(\lceil V / 64 \rceil)$ palavras de 64 bits;
+    \item Um \textit{buffer} temporário de vizinhos de tamanho $V$ alocado uma única vez em \texttt{GraphIsDominatingSetMode}.
+\end{itemize}
+Deste modo, a complexidade espacial auxiliar é $O(V)$.
+
+\section{Conceção dos Testes Experimentais}
+De modo a validar a análise teórica, foi concebida no ficheiro \texttt{benchmark\_DominatingSets\_student.c} uma campanha de testes dividida em quatro baterias:
+\begin{enumerate}
+    \item \textbf{Análise de Escalabilidade (\textit{Scaling Analysis}):} Grafos aleatórios Erdős--Rényi com $p = 0.25$ e $V \in \{6, 8, \dots, 20\}$, comparando diretamente o desempenho entre MDS e MWDS.
+    \item \textbf{Impacto da Densidade (\textit{Density Impact}):} Grafos não-orientados com $V = 14$ fixo e probabilidade de aresta $p \in \{0.10, 0.25, 0.50, 0.75, 0.90\}$, para avaliar o efeito da densidade na poda e na cardinalidade ótima.
+    \item \textbf{Topologias Especiais:} Comparação com $V = 12$ nas topologias \textit{Star}, \textit{Cycle}, \textit{Path}, \textit{Complete} e \textit{Grid 3x4}.
+    \item \textbf{Dígrafos (\textit{Out} vs. \textit{In Dominance}):} Grafos orientados com $V = 14$ e $p \in \{0.20, 0.50\}$, avaliando o impacto da assimetria dos arcos.
+\end{enumerate}
+
+\section{Resultados Experimentais e Discussão Crítica}
+
+\subsection{Escalabilidade ($V = 6 \dots 20$, $p = 0.25$)}
+A Tabela~\ref{tab:scaling} apresenta os resultados obtidos para a variação do número de vértices. Confirma-se que o contador \texttt{SubsetsGenerated} cresce exatamente segundo $2^V$, variando entre $64$ (para $V=6$) e $1\,048\,576$ (para $V=20$).
+
+\begin{table}[H]
+\centering
+\caption{Resultados da análise de escalabilidade em grafos Erdős--Rényi ($p = 0.25$).}
+\label{tab:scaling}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$V$ & $E$ & Subconjuntos ($2^V$) & Tempo MDS (ms) & Tempo MWDS (ms) & $|D|$ (MDS) & Peso (MWDS) \\
+\midrule
+6  & 5  & 64         & 0.01 & 0.01   & 2 & 24.52 \\
+8  & 10 & 256        & 0.02 & 0.03   & 3 & 31.07 \\
+10 & 15 & 1\,024     & 0.05 & 0.14   & 4 & 61.35 \\
+12 & 22 & 4\,096     & 0.18 & 0.58   & 4 & 60.96 \\
+14 & 23 & 16\,384    & 3.27 & 4.45   & 5 & 62.28 \\
+16 & 29 & 65\,536    & 1.18 & 7.69   & 4 & 60.47 \\
+18 & 36 & 262\,144   & 3.17 & 25.02  & 5 & 44.51 \\
+20 & 44 & 1\,048\,576& 8.67 & 102.67 & 5 & 55.03 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Em $V=20$, o algoritmo MWDS ($102.67\text{ ms}$) é cerca de $11.8\times$ mais lento do que o MDS ($8.67\text{ ms}$), refletindo o custo $O(V)$ do cálculo de peso por subconjunto e a menor eficácia da poda por peso. Contudo, o MWDS consegue reduzir o peso total ótimo de $109.95$ (obtido no MDS) para $55.03$, mesmo utilizando $6$ vértices em vez de $5$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{grafico_escalabilidade.png}
+\caption{Escalabilidade temporal (escala logarítmica) para MDS e MWDS.}
+\end{figure}
+
+\subsection{Impacto da Densidade ($V = 14$)}
+Na Tabela~\ref{tab:density}, observa-se que o aumento da probabilidade de aresta $p$ reduz a cardinalidade ótima $|D|$ de $7$ ($p=0.10$) para $1$ ($p \ge 0.75$). O tempo de execução desce abruptamente de $1.75\text{ ms}$ ($p=0.25$) para $0.11\text{ ms}$ ($p \ge 0.75$), pois assim que a pesquisa encontra um conjunto dominante de tamanho $1$, a poda por cardinalidade descarta imediatamente todos os subconjuntos maiores.
+
+\begin{table}[H]
+\centering
+\caption{Impacto da densidade de arestas no tempo de execução e cardinalidade ótima ($V = 14$).}
+\label{tab:density}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Probabilidade ($p$) & Arestas ($E$) & Tempo MDS (ms) & Cardinalidade Ótima ($|D|$) \\
+\midrule
+0.10 & 9  & 1.00 & 7 \\
+0.25 & 23 & 1.75 & 5 \\
+0.50 & 50 & 0.12 & 2 \\
+0.75 & 71 & 0.11 & 1 \\
+0.90 & 82 & 0.11 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{grafico_densidade.png}
+\caption{Relação entre densidade de arestas, tempo de CPU e cardinalidade ótima.}
+\end{figure}
+
+\subsection{Topologias Especiais e Dígrafos}
+Para $V = 12$ ($4\,096$ subconjuntos), as topologias \textit{Star} e \textit{Complete} atingem o mínimo absoluto $|D| = 1$ em $0.03\text{ ms}$. Já as topologias \textit{Cycle}, \textit{Path} e \textit{Grid 3x4} requerem $|D| = 4$ ($0.08\text{ ms}$ a $0.16\text{ ms}$), em conformidade com o limite teórico $\lceil V / (\Delta + 1) \rceil$.
+
+Nos dígrafos ($V = 14$), para $p = 0.20$ ($E = 37$), a assimetria dos arcos produz resultados distintos: o modo \texttt{OUT} necessita de $|D^+| = 5$ ($1.06\text{ ms}$), enquanto o modo \texttt{IN} requer apenas $|D^-| = 3$ ($0.13\text{ ms}$). Quando a densidade aumenta para $p = 0.50$ ($E = 104$), ambos convergem para $|D| = 2$ e $0.12\text{ ms}$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{grafico_topologias.png}
+\caption{Cardinalidade ótima e tempo de execução por topologia ($V = 12$).}
+\end{figure}
+
+\section{Conclusão}
+As funções implementadas (\texttt{GraphIsDominatingSetMode}, \texttt{GraphComputeMinDominatingSetMode} e \texttt{GraphComputeMinWeightDominatingSetMode}) cumprem as especificações dos ficheiros de interface. Todos os testes unitários fornecidos (\texttt{test\_IndicesSet\_student}, \texttt{test\_Graph\_student} e \texttt{test\_GraphDominatingSets\_student}) passam integralmente, sem fugas de memória nem erros na análise dinâmica. Os resultados obtidos nas topologias especiais (\textit{Star}, \textit{Complete}, \textit{Cycle}, \textit{Path} e \textit{Grid 3x4}) confirmam ainda a conformidade com o limite teórico $\lceil V / (\Delta + 1) \rceil$.
+
+A análise experimental confirma as complexidades teóricas: a procura exaustiva iterativa cresce exponencialmente segundo $O(2^V \cdot (V + E))$, tornando-se impraticável para $V > 20$. No problema de cardinalidade mínima (MDS), a poda em curto-circuito reduz drasticamente o tempo de CPU em grafos densos (de $1.75\text{ ms}$ para $0.11\text{ ms}$ em $V=14$) ao descartar subconjuntos maiores após encontrar soluções unitárias. Em contrapartida, o MWDS é cerca de 11.8 vezes mais lento em $V=20$ ($102.67\text{ ms}$ contra $8.67\text{ ms}$) devido ao custo $O(V)$ do cálculo de peso por iteração e à menor eficácia da poda contínua, conseguindo ainda assim reduzir o peso total ótimo para metade ($55.03$ face a $109.95$). Nos dígrafos, a assimetria dos arcos reflete-se em cardinalidades distintas para $p=0.20$ ($|D^+|=5$ e $|D^-|=3$), convergindo ambos os modos para $|D|=2$ em densidades elevadas ($p=0.50$).
+
+\section*{Declaração de Utilização de Ferramentas de IA}
+
+\noindent\textbf{Ferramentas utilizadas:} Google Gemini.\\
+
+\noindent\textbf{Tarefas:}
+\begin{itemize}
+    \item \textbf{Compreensão de conceitos:} manipulação de \textit{bitsets} com palavras de 64 bits (\texttt{uint64\_t}) e máscaras de bits em \texttt{IndicesSet}; funcionamento da representação bidirecional CSR/CSC em \texttt{Graph}; distinção entre \textit{Out-Dominance} e \textit{In-Dominance} em dígrafos.
+    \item \textbf{Depuração:} interpretação de erros de compilação e falhas nos testes unitários (\texttt{test\_IndicesSet\_student}, \texttt{test\_Graph\_student} e \texttt{test\_GraphDominatingSets\_student}); verificação de fugas de memória com \texttt{valgrind} (sem fugas detetadas).
+    \item \textbf{Dúvidas teóricas:} análise da complexidade temporal e espacial de \texttt{GraphComputeMinDominatingSetMode} e \texttt{GraphComputeMinWeightDominatingSetMode}; impacto da poda por curto-circuito nos contadores de dominância.
+    \item \textbf{Visualização de dados:} apoio na geração dos gráficos em PNG via Python (\texttt{matplotlib}) a partir dos dados reais de \texttt{benchmark\_results.csv}.
+    \item \textbf{Revisão:} verificação de gramática, ortografia e clareza do texto do relatório.
+\end{itemize}
+
+\noindent\textbf{Validação:} as respostas foram verificadas pelo grupo contra o enunciado e os ficheiros de interface (\texttt{.h}), e confirmadas através da execução integral dos testes unitários, da análise de memória, da execução do \texttt{benchmark\_DominatingSets\_student.c} e da comparação com os limites teóricos de dominância.
+
+\end{document}

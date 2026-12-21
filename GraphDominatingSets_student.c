@@ -153,8 +153,8 @@ IndicesSet* GraphComputeMinDominatingSetMode(const Graph* g,
   do {
     g_subsets_generated++;
     uint32_t curr_size = IndicesSetGetNumElems(candidate);
-    // Só testa se o conjunto é dominante se for mais pequeno que o melhor atual 
-    if (curr_size < min_size && GraphIsDominatingSetMode(g, candidate, dom_type)) {
+    // Testa se o conjunto é dominante e, caso seja, verifica se tem menor cardinalidade que o melhor atual
+    if (GraphIsDominatingSetMode(g, candidate, dom_type) && curr_size < min_size) {
       min_size = curr_size;
 
       // Liberta o melhor conjunto anterior antes de guardar a nova cópia
@@ -204,8 +204,8 @@ IndicesSet* GraphComputeMinWeightDominatingSetMode(const Graph* g,
     g_subsets_generated++;
     double curr_weight = GraphComputeSetVertexWeight(g, candidate);
 
-    //Só testa se o conj. é dominante se o peso for menor que o melhor atual
-    if(curr_weight<min_weight && GraphIsDominatingSetMode(g, candidate, dom_type)) {
+    // Testa se o conjunto é dominante e, caso seja, verifica se tem menor peso que o melhor atual
+    if(GraphIsDominatingSetMode(g, candidate, dom_type) && curr_weight<min_weight) {
       min_weight = curr_weight;
 
       //Liberta o melhor conjunto anterior antes de guardar a nova cópia
